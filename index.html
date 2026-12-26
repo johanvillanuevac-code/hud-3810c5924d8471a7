@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Pb HUD</title>
+<style>
+/* Glasses display is 600x600 and black is see-through. Sizes are in cqw so the page also previews on a phone. */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;color:#fff;font-family:-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif}
+body{display:flex;align-items:center;justify-content:center}
+#lens{width:min(100vw,100vh,600px);aspect-ratio:1/1;container-type:inline-size;overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column;padding:4cqw;gap:3cqw}
+nav{display:flex;gap:2cqw}
+button,input{font:inherit;color:inherit}
+button{background:#111;border:.4cqw solid #333;border-radius:2.5cqw;cursor:pointer}
+button:focus-visible,input:focus-visible,.row:focus-visible{outline:.6cqw solid #7bdff2;outline-offset:.4cqw}
+nav button{flex:1;font-size:4cqw;padding:2cqw 0;color:#9aa3ad;letter-spacing:.06em;text-transform:uppercase}
+nav button[aria-selected="true"]{color:#000;background:#ffd166;border-color:#ffd166;font-weight:700}
+section{flex:1;display:flex;flex-direction:column;gap:2.5cqw;min-height:0}
+section[hidden]{display:none}
+.lab{font-size:3.4cqw;color:#9aa3ad;letter-spacing:.08em;text-transform:uppercase}
+.row{display:flex;align-items:center;gap:3cqw;font-size:5.2cqw;padding:2cqw 2.5cqw;border-radius:2.5cqw;background:#0d0d0d;border:.4cqw solid #262626;cursor:pointer;min-height:11cqw}
+.row .box{width:5.5cqw;height:5.5cqw;border:.6cqw solid #9aa3ad;border-radius:1.4cqw;flex:none}
+.row.done .box{background:#5be38a;border-color:#5be38a}
+.row.done .txt{color:#777;text-decoration:line-through}
+.row .txt{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.row .txt.empty{color:#666}
+.habits{display:flex;gap:2cqw}
+.habits .row{flex:1;justify-content:center;font-size:4.2cqw;padding:2cqw 1cqw}
+.habits .row.done{background:#143d22;border-color:#5be38a}
+.big{font-size:15cqw;font-weight:700;line-height:1;color:#ffd166}
+.sub{font-size:3.8cqw;color:#c9ced4}
+.line{display:flex;justify-content:space-between;align-items:baseline;font-size:4.8cqw;border-top:.3cqw solid #333;padding-top:2.2cqw}
+.sys{font-size:4.2cqw;display:flex;flex-direction:column;gap:1.2cqw}
+.sys span{display:flex;gap:2.5cqw;align-items:center}
+.dot{width:2.6cqw;height:2.6cqw;border-radius:50%;flex:none}
+.ok{background:#5be38a}.bad{background:#ff6b6b}.off{background:#666}
+.timer{display:flex;align-items:center;gap:3cqw}
+.timer .t{font-size:13cqw;font-weight:700;font-variant-numeric:tabular-nums;flex:1}
+.timer button{font-size:4.6cqw;padding:3cqw 4cqw}
+.noteform{display:flex;gap:2cqw}
+.noteform input{flex:1;min-width:0;font-size:4.6cqw;background:#0d0d0d;border:.4cqw solid #333;border-radius:2.5cqw;padding:2.5cqw}
+.noteform button{font-size:4.6cqw;padding:0 4cqw}
+.notes{display:flex;flex-direction:column;gap:1.5cqw;font-size:4.2cqw;color:#c9ced4;overflow:hidden}
+.notes div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notes time{color:#777;margin-right:2cqw}
+.foot{font-size:3.2cqw;color:#666;margin-top:auto}
+dialog{margin:auto;width:88cqw;background:#000;color:#fff;border:.5cqw solid #ffd166;border-radius:3cqw;padding:4cqw}
+dialog::backdrop{background:rgba(0,0,0,.85)}
+dialog input{width:100%;font-size:5cqw;background:#0d0d0d;border:.4cqw solid #333;border-radius:2.5cqw;padding:2.5cqw;margin:2.5cqw 0}
+dialog .btns{display:flex;gap:2cqw}
+dialog .btns button{flex:1;font-size:4.6cqw;padding:2.5cqw 0}
+</style>
+</head>
+<body>
+<div id="lens"><div id="app">
+  <nav role="tablist">
+    <button role="tab" data-tab="day" aria-selected="true">Day</button>
+    <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
+    <button role="tab" data-tab="trade" aria-selected="false">Trading</button>
+  </nav>
+
+  <section id="day">
+    <span class="lab" id="dayLab">Today's top 3</span>
+    <div id="tasks"></div>
+    <span class="lab">Habits</span>
+    <div class="habits" id="habits"></div>
+    <span class="foot">Tap a task to tick it. Hold to change its text.</span>
+  </section>
+
+  <section id="notes" hidden>
+    <span class="lab">Focus timer</span>
+    <div class="timer"><span class="t" id="tm">25:00</span><button id="tmBtn">Start</button><button id="tmReset">Reset</button></div>
+    <span class="lab">Quick note</span>
+    <form class="noteform" id="noteForm"><input id="noteIn" placeholder="Say or type a note" autocomplete="off"><button>Save</button></form>
+    <div class="notes" id="noteList"></div>
+    <span class="foot" id="noteFoot"></span>
+  </section>
+
+  <section id="trade" hidden>
+    <span class="lab">Today's range</span>
+    <span class="big" id="daySize">—</span>
+    <span class="sub" id="daySub">Not connected yet.</span>
+    <div class="line"><span>Clean run B</span><b id="crb">—</b></div>
+    <div class="line"><span>Research</span><b id="research" style="font-size:4cqw;font-weight:500;text-align:right">—</b></div>
+    <div class="sys" id="sys"></div>
+    <span class="foot" id="upd"></span>
+  </section>
+</div></div>
+
+<dialog id="dlg"><span class="lab" id="dlgLab">Edit</span><form method="dialog" id="dlgForm">
+  <input id="dlgIn" autocomplete="off">
+  <div class="btns"><button value="ok">Save</button><button value="cancel" type="button" id="dlgCancel">Cancel</button></div>
+</form></dialog>
+
+<script>
+// ---------- storage (everything personal stays on this device)
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("pbhud." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("pbhud." + k, JSON.stringify(v)); } catch (e) {} }
+};
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const $ = id => document.getElementById(id);
+
+// ---------- tabs
+const tabs = [...document.querySelectorAll("nav button")];
+function show(name) {
+  tabs.forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  ["day", "notes", "trade"].forEach(s => $(s).hidden = s !== name);
+  store.set("tab", name);
+}
+tabs.forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
+function step(d) { const i = tabs.findIndex(b => b.getAttribute("aria-selected") === "true"); show(tabs[(i + d + 3) % 3].dataset.tab); }
+let sx = null;
+addEventListener("touchstart", e => sx = e.touches[0].clientX, { passive: true });
+addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1); }, { passive: true });
+
+// ---------- edit dialog (text fields bring up dictation / keyboard on the glasses)
+let dlgDone = null;
+function ask(label, value, done) { $("dlgLab").textContent = label; $("dlgIn").value = value || ""; dlgDone = done; $("dlg").showModal(); $("dlgIn").focus(); }
+$("dlgForm").addEventListener("submit", () => { if (dlgDone) dlgDone($("dlgIn").value.trim()); dlgDone = null; });
+$("dlgCancel").addEventListener("click", () => { dlgDone = null; $("dlg").close(); });
+
+// tap = action, hold (or Enter held / context menu) = edit
+function tapHold(el, onTap, onHold) {
+  let t = null, held = false;
+  const down = () => { held = false; t = setTimeout(() => { held = true; onHold(); }, 600); };
+  const up = () => clearTimeout(t);
+  el.addEventListener("pointerdown", down); el.addEventListener("pointerup", up); el.addEventListener("pointerleave", up);
+  el.addEventListener("click", () => { if (!held) onTap(); });
+  el.addEventListener("contextmenu", e => { e.preventDefault(); });
+  el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(); } if (e.key === "e") onHold(); });
+}
+
+// ---------- tasks (reset each day, text carried over only if not done)
+function loadDay() {
+  let d = store.get("day", null);
+  if (!d || d.date !== today()) {
+    const carry = d ? d.tasks.filter(t => t.text && !t.done).map(t => ({ text: t.text, done: false })) : [];
+    while (carry.length < 3) carry.push({ text: "", done: false });
+    d = { date: today(), tasks: carry.slice(0, 3), habits: {} };
+    store.set("day", d);
+  }
+  return d;
+}
+function drawDay() {
+  const d = loadDay(), box = $("tasks");
+  box.textContent = ""; box.style.cssText = "display:flex;flex-direction:column;gap:2cqw";
+  d.tasks.forEach((t, i) => {
+    const r = document.createElement("div"); r.className = "row" + (t.done ? " done" : ""); r.tabIndex = 0; r.setAttribute("role", "button");
+    const b = document.createElement("span"); b.className = "box";
+    const x = document.createElement("span"); x.className = "txt" + (t.text ? "" : " empty"); x.textContent = t.text || "Tap to add task " + (i + 1);
+    r.append(b, x);
+    const edit = () => ask("Task " + (i + 1), t.text, v => { const dd = loadDay(); dd.tasks[i] = { text: v, done: false }; store.set("day", dd); drawDay(); });
+    tapHold(r, () => { if (!t.text) return edit(); const dd = loadDay(); dd.tasks[i].done = !dd.tasks[i].done; store.set("day", dd); drawDay(); }, edit);
+    box.append(r);
+  });
+  const names = store.get("habitNames", ["Gym", "Water", "Read", "No phone"]), hb = $("habits");
+  hb.textContent = "";
+  names.forEach((n, i) => {
+    const r = document.createElement("div"); r.className = "row" + (d.habits[i] ? " done" : ""); r.tabIndex = 0; r.setAttribute("role", "button"); r.textContent = n;
+    tapHold(r, () => { const dd = loadDay(); dd.habits[i] = !dd.habits[i]; store.set("day", dd); drawDay(); },
+      () => ask("Habit " + (i + 1), n, v => { if (!v) return; const nn = store.get("habitNames", names); nn[i] = v; store.set("habitNames", nn); drawDay(); }));
+    hb.append(r);
+  });
+  const done = d.tasks.filter(t => t.done).length;
+  $("dayLab").textContent = "Today's top 3 · " + done + " of 3 done";
+}
+
+// ---------- focus timer (keeps its end time, so it survives the display sleeping)
+const FOCUS = 25 * 60;
+function drawTimer() {
+  const t = store.get("timer", null);
+  let left = FOCUS;
+  if (t && t.end) left = Math.max(0, Math.round((t.end - Date.now()) / 1000));
+  else if (t && t.left != null) left = t.left;
+  $("tm").textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  $("tm").style.color = t && t.end && left === 0 ? "#5be38a" : "#fff";
+  $("tmBtn").textContent = t && t.end && left > 0 ? "Pause" : "Start";
+}
+$("tmBtn").addEventListener("click", () => {
+  const t = store.get("timer", null);
+  if (t && t.end && t.end > Date.now()) store.set("timer", { left: Math.round((t.end - Date.now()) / 1000) });
+  else store.set("timer", { end: Date.now() + 1000 * ((t && t.left) || FOCUS) });
+  drawTimer();
+});
+$("tmReset").addEventListener("click", () => { store.set("timer", null); drawTimer(); });
+setInterval(drawTimer, 1000);
+
+// ---------- quick notes (newest first; kept on this device)
+function drawNotes() {
+  const n = store.get("notes", []), box = $("noteList");
+  box.textContent = "";
+  n.slice(0, 3).forEach(x => { const d = document.createElement("div"), tm = document.createElement("time"); tm.textContent = x.t; d.append(tm, x.text); box.append(d); });
+  $("noteFoot").textContent = n.length ? n.length + " note" + (n.length > 1 ? "s" : "") + " saved on the glasses" : "No notes yet";
+}
+$("noteForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const v = $("noteIn").value.trim(); if (!v) return;
+  const n = store.get("notes", []), d = new Date();
+  n.unshift({ t: today().slice(5) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"), text: v });
+  store.set("notes", n.slice(0, 200)); $("noteIn").value = ""; drawNotes();
+});
+
+// ---------- trading status (read-only file refreshed from the Mac; never holds accounts, money or results)
+function drawStatus(s) {
+  const size = s.day_size && s.day_size.label;
+  $("daySize").textContent = size || "—";
+  $("daySub").textContent = size ? (s.day_size.note || "") : "Day-size forecast not connected yet.";
+  $("crb").textContent = s.clean_run_b && s.clean_run_b.done != null ? s.clean_run_b.done + " / " + s.clean_run_b.of : "not connected";
+  $("research").textContent = s.research || "—";
+  const box = $("sys"); box.textContent = "";
+  (s.systems || []).forEach(x => { const r = document.createElement("span"), d = document.createElement("i"); d.className = "dot " + (x.ok === true ? "ok" : x.ok === false ? "bad" : "off"); r.append(d, x.text); box.append(r); });
+  $("upd").textContent = s.updated ? "Updated " + s.updated : "";
+}
+function loadStatus() {
+  fetch("status.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(s => { store.set("status", s); drawStatus(s); })
+    .catch(() => { const s = store.get("status", null); if (s) drawStatus(s); else $("daySub").textContent = "Could not load status."; });
+}
+
+addEventListener("keydown", e => { if ($("dlg").open || e.target.tagName === "INPUT") return; if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { drawDay(); drawTimer(); loadStatus(); } });
+show(store.get("tab", "day")); drawDay(); drawTimer(); drawNotes(); loadStatus();
+setInterval(loadStatus, 5 * 60 * 1000);
+</script>
+</body>
+</html>

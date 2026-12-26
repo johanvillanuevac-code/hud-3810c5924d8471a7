@@ -1,0 +1,24 @@
+{
+ "updated": "Dec 26 13:43",
+ "day_size": null,
+ "clean_run_b": null,
+ "research": "Bias: size PASS, direction FAIL",
+ "systems": [
+  {
+   "ok": true,
+   "text": "Vest logger running"
+  },
+  {
+   "ok": false,
+   "text": "Forward F2/F4 needs attention"
+  },
+  {
+   "ok": false,
+   "text": "Forward v3 needs attention"
+  },
+  {
+   "ok": false,
+   "text": "Forward scheduler needs attention"
+  }
+ ]
+}
