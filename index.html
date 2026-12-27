@@ -15,18 +15,19 @@ body{display:flex;align-items:center;justify-content:center}
 nav{display:flex;gap:2cqw}
 button,input{font:inherit;color:inherit}
 button{background:#111;border:.4cqw solid #333;border-radius:2.5cqw;cursor:pointer}
-button:focus-visible,input:focus-visible,.row:focus-visible{outline:.6cqw solid #7bdff2;outline-offset:.4cqw}
+/* The glasses move focus with swipes and press Enter on the focused element, so focus must always be obvious. */
+button:focus,input:focus{outline:.7cqw solid #7bdff2;outline-offset:.4cqw}
 nav button{flex:1;font-size:4cqw;padding:2cqw 0;color:#9aa3ad;letter-spacing:.06em;text-transform:uppercase}
 nav button[aria-selected="true"]{color:#000;background:#ffd166;border-color:#ffd166;font-weight:700}
 section{flex:1;display:flex;flex-direction:column;gap:2.5cqw;min-height:0}
 section[hidden]{display:none}
 .lab{font-size:3.4cqw;color:#9aa3ad;letter-spacing:.08em;text-transform:uppercase}
 .row{display:flex;align-items:center;gap:3cqw;font-size:5.2cqw;padding:2cqw 2.5cqw;border-radius:2.5cqw;background:#0d0d0d;border:.4cqw solid #262626;cursor:pointer;min-height:11cqw}
-.row .box{width:5.5cqw;height:5.5cqw;border:.6cqw solid #9aa3ad;border-radius:1.4cqw;flex:none}
+.row .box{width:7cqw;height:7cqw;border:.6cqw solid #9aa3ad;border-radius:1.6cqw;flex:none;background:none}
 .row.done .box{background:#5be38a;border-color:#5be38a}
 .row.done .txt{color:#777;text-decoration:line-through}
-.row .txt{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.row .txt.empty{color:#666}
+.row .txt{flex:1;min-width:0;background:none;border:0;border-radius:1.5cqw;padding:.8cqw 1cqw;text-overflow:ellipsis}
+.row .txt::placeholder,.noteform input::placeholder{color:#666}
 .habits{display:flex;gap:2cqw}
 .habits .row{flex:1;justify-content:center;font-size:4.2cqw;padding:2cqw 1cqw}
 .habits .row.done{background:#143d22;border-color:#5be38a}
@@ -42,16 +43,10 @@ section[hidden]{display:none}
 .timer button{font-size:4.6cqw;padding:3cqw 4cqw}
 .noteform{display:flex;gap:2cqw}
 .noteform input{flex:1;min-width:0;font-size:4.6cqw;background:#0d0d0d;border:.4cqw solid #333;border-radius:2.5cqw;padding:2.5cqw}
-.noteform button{font-size:4.6cqw;padding:0 4cqw}
 .notes{display:flex;flex-direction:column;gap:1.5cqw;font-size:4.2cqw;color:#c9ced4;overflow:hidden}
 .notes div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .notes time{color:#777;margin-right:2cqw}
 .foot{font-size:3.2cqw;color:#666;margin-top:auto}
-dialog{margin:auto;width:88cqw;background:#000;color:#fff;border:.5cqw solid #ffd166;border-radius:3cqw;padding:4cqw}
-dialog::backdrop{background:rgba(0,0,0,.85)}
-dialog input{width:100%;font-size:5cqw;background:#0d0d0d;border:.4cqw solid #333;border-radius:2.5cqw;padding:2.5cqw;margin:2.5cqw 0}
-dialog .btns{display:flex;gap:2cqw}
-dialog .btns button{flex:1;font-size:4.6cqw;padding:2.5cqw 0}
 </style>
 </head>
 <body>
@@ -67,14 +62,14 @@ dialog .btns button{flex:1;font-size:4.6cqw;padding:2.5cqw 0}
     <div id="tasks"></div>
     <span class="lab">Habits</span>
     <div class="habits" id="habits"></div>
-    <span class="foot">Tap a task to tick it. Hold to change its text.</span>
+    <span class="foot">Select a box to tick it. Select the text to change it.</span>
   </section>
 
   <section id="notes" hidden>
     <span class="lab">Focus timer</span>
     <div class="timer"><span class="t" id="tm">25:00</span><button id="tmBtn">Start</button><button id="tmReset">Reset</button></div>
     <span class="lab">Quick note</span>
-    <form class="noteform" id="noteForm"><input id="noteIn" placeholder="Say or type a note" autocomplete="off"><button>Save</button></form>
+    <form class="noteform" id="noteForm"><input id="noteIn" placeholder="Select to say or type a note" autocomplete="off"></form>
     <div class="notes" id="noteList"></div>
     <span class="foot" id="noteFoot"></span>
   </section>
@@ -90,10 +85,6 @@ dialog .btns button{flex:1;font-size:4.6cqw;padding:2.5cqw 0}
   </section>
 </div></div>
 
-<dialog id="dlg"><span class="lab" id="dlgLab">Edit</span><form method="dialog" id="dlgForm">
-  <input id="dlgIn" autocomplete="off">
-  <div class="btns"><button value="ok">Save</button><button value="cancel" type="button" id="dlgCancel">Cancel</button></div>
-</form></dialog>
 
 <script>
 // ---------- storage (everything personal stays on this device)
@@ -117,23 +108,6 @@ let sx = null;
 addEventListener("touchstart", e => sx = e.touches[0].clientX, { passive: true });
 addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1); }, { passive: true });
 
-// ---------- edit dialog (text fields bring up dictation / keyboard on the glasses)
-let dlgDone = null;
-function ask(label, value, done) { $("dlgLab").textContent = label; $("dlgIn").value = value || ""; dlgDone = done; $("dlg").showModal(); $("dlgIn").focus(); }
-$("dlgForm").addEventListener("submit", () => { if (dlgDone) dlgDone($("dlgIn").value.trim()); dlgDone = null; });
-$("dlgCancel").addEventListener("click", () => { dlgDone = null; $("dlg").close(); });
-
-// tap = action, hold (or Enter held / context menu) = edit
-function tapHold(el, onTap, onHold) {
-  let t = null, held = false;
-  const down = () => { held = false; t = setTimeout(() => { held = true; onHold(); }, 600); };
-  const up = () => clearTimeout(t);
-  el.addEventListener("pointerdown", down); el.addEventListener("pointerup", up); el.addEventListener("pointerleave", up);
-  el.addEventListener("click", () => { if (!held) onTap(); });
-  el.addEventListener("contextmenu", e => { e.preventDefault(); });
-  el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(); } if (e.key === "e") onHold(); });
-}
-
 // ---------- tasks (reset each day, text carried over only if not done)
 function loadDay() {
   let d = store.get("day", null);
@@ -146,27 +120,27 @@ function loadDay() {
   return d;
 }
 function drawDay() {
-  const d = loadDay(), box = $("tasks");
+  const d = loadDay(), box = $("tasks"), keep = document.activeElement && document.activeElement.dataset.k;
   box.textContent = ""; box.style.cssText = "display:flex;flex-direction:column;gap:2cqw";
   d.tasks.forEach((t, i) => {
-    const r = document.createElement("div"); r.className = "row" + (t.done ? " done" : ""); r.tabIndex = 0; r.setAttribute("role", "button");
-    const b = document.createElement("span"); b.className = "box";
-    const x = document.createElement("span"); x.className = "txt" + (t.text ? "" : " empty"); x.textContent = t.text || "Tap to add task " + (i + 1);
-    r.append(b, x);
-    const edit = () => ask("Task " + (i + 1), t.text, v => { const dd = loadDay(); dd.tasks[i] = { text: v, done: false }; store.set("day", dd); drawDay(); });
-    tapHold(r, () => { if (!t.text) return edit(); const dd = loadDay(); dd.tasks[i].done = !dd.tasks[i].done; store.set("day", dd); drawDay(); }, edit);
-    box.append(r);
+    const r = document.createElement("div"); r.className = "row" + (t.done ? " done" : "");
+    const b = document.createElement("button"); b.className = "box"; b.dataset.k = "tick" + i; b.setAttribute("aria-label", (t.done ? "Untick" : "Tick") + " task " + (i + 1));
+    // a real text field: selecting it on the glasses opens dictation / keyboard, which commits with a change event
+    const x = document.createElement("input"); x.className = "txt"; x.dataset.k = "task" + i; x.value = t.text; x.placeholder = "Add task " + (i + 1); x.autocomplete = "off";
+    b.addEventListener("click", () => { const dd = loadDay(); if (!dd.tasks[i].text) return; dd.tasks[i].done = !dd.tasks[i].done; store.set("day", dd); drawDay(); });
+    x.addEventListener("change", () => { const dd = loadDay(); dd.tasks[i] = { text: x.value.trim(), done: false }; store.set("day", dd); drawDay(); });
+    r.append(b, x); box.append(r);
   });
   const names = store.get("habitNames", ["Gym", "Water", "Read", "No phone"]), hb = $("habits");
   hb.textContent = "";
   names.forEach((n, i) => {
-    const r = document.createElement("div"); r.className = "row" + (d.habits[i] ? " done" : ""); r.tabIndex = 0; r.setAttribute("role", "button"); r.textContent = n;
-    tapHold(r, () => { const dd = loadDay(); dd.habits[i] = !dd.habits[i]; store.set("day", dd); drawDay(); },
-      () => ask("Habit " + (i + 1), n, v => { if (!v) return; const nn = store.get("habitNames", names); nn[i] = v; store.set("habitNames", nn); drawDay(); }));
+    const r = document.createElement("button"); r.className = "row" + (d.habits[i] ? " done" : ""); r.dataset.k = "habit" + i; r.textContent = n; r.setAttribute("aria-pressed", !!d.habits[i]);
+    r.addEventListener("click", () => { const dd = loadDay(); dd.habits[i] = !dd.habits[i]; store.set("day", dd); drawDay(); });
     hb.append(r);
   });
   const done = d.tasks.filter(t => t.done).length;
   $("dayLab").textContent = "Today's top 3 · " + done + " of 3 done";
+  if (keep) { const el = document.querySelector('[data-k="' + keep + '"]'); if (el) el.focus(); }
 }
 
 // ---------- focus timer (keeps its end time, so it survives the display sleeping)
@@ -196,8 +170,8 @@ function drawNotes() {
   n.slice(0, 3).forEach(x => { const d = document.createElement("div"), tm = document.createElement("time"); tm.textContent = x.t; d.append(tm, x.text); box.append(d); });
   $("noteFoot").textContent = n.length ? n.length + " note" + (n.length > 1 ? "s" : "") + " saved on the glasses" : "No notes yet";
 }
-$("noteForm").addEventListener("submit", e => {
-  e.preventDefault();
+$("noteForm").addEventListener("submit", e => e.preventDefault());
+$("noteIn").addEventListener("change", () => {
   const v = $("noteIn").value.trim(); if (!v) return;
   const n = store.get("notes", []), d = new Date();
   n.unshift({ t: today().slice(5) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"), text: v });
@@ -220,9 +194,32 @@ function loadStatus() {
     .catch(() => { const s = store.get("status", null); if (s) drawStatus(s); else $("daySub").textContent = "Could not load status."; });
 }
 
-addEventListener("keydown", e => { if ($("dlg").open || e.target.tagName === "INPUT") return; if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); });
+// ---------- navigation: the glasses send arrow keys for swipes and Enter for a tap, never a positioned click
+const selTab = () => tabs.find(b => b.getAttribute("aria-selected") === "true");
+tabs.forEach(b => b.addEventListener("focus", () => show(b.dataset.tab)));
+function move(key) {
+  const cur = document.activeElement, items = [...document.querySelectorAll("#app button, #app input")].filter(el => el.offsetParent !== null);
+  if (!items.includes(cur)) return selTab().focus();
+  const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+  const horiz = key === "ArrowLeft" || key === "ArrowRight", sign = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
+  let best = null, bestScore = Infinity; const cands = [];
+  items.forEach(el => {
+    if (el === cur) return;
+    const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+    const along = (horiz ? dx : dy) * sign, across = Math.abs(horiz ? dy : dx);
+    if (along < 4 || (horiz && across > c.height)) return;
+    cands.push({ el, along, across });
+  });
+  // up/down goes to the nearest row first, then the closest item in it; left/right stays in the row
+  const near = Math.min(...cands.map(x => x.along));
+  cands.forEach(x => { if (!horiz && x.along > near + 8) return; const score = horiz ? x.along : x.across; if (score < bestScore) { bestScore = score; best = x.el; } });
+  if (best && tabs.includes(best) && !tabs.includes(cur)) best = selTab();   // going up lands on the open tab, not a neighbour
+  if (best) best.focus();
+  else if (horiz) { step(sign); selTab().focus(); }                          // nothing further sideways: next screen
+}
+addEventListener("keydown", e => { if (e.key.startsWith("Arrow")) { e.preventDefault(); move(e.key); } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { drawDay(); drawTimer(); loadStatus(); } });
-show(store.get("tab", "day")); drawDay(); drawTimer(); drawNotes(); loadStatus();
+show(store.get("tab", "day")); selTab().focus(); drawDay(); drawTimer(); drawNotes(); loadStatus();
 setInterval(loadStatus, 5 * 60 * 1000);
 </script>
 </body>
