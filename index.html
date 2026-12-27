@@ -214,10 +214,28 @@ $("askIn").addEventListener("change", () => {
   $("askIn").value = ""; asking = true; drawAsk(q, "Thinking\u2026");
   const ctx = loadDay().tasks.map((t, i) => (i + 1) + ". " + (t.text ? t.text + (t.done ? " (done)" : " (not done)") : "empty")).join("; ");
   fetch("https://" + cfg.r + "/ask", { method: "POST", headers: { Authorization: "Bearer " + cfg.k, "Content-Type": "application/json" }, body: JSON.stringify({ q, ctx }) })
-    .then(r => r.json()).then(d => { const a = d.a || d.error || "No answer."; store.set("lastAsk", { q, a }); drawAsk(q, a); })
+    .then(r => r.json()).then(d => {
+      if (d.live) { drawAsk(q, "Sent to the live session\u2026"); $("sub").textContent = "LIVE"; return poll(cfg, q, d.seq, Date.now() + 10 * 60 * 1000); }
+      const a = d.a || d.error || "No answer."; store.set("lastAsk", { q, a }); drawAsk(q, a);
+    })
     .catch(() => drawAsk(q, "Could not reach the Mac."))
     .finally(() => asking = false);
 });
+// a live session answers when it is ready, sometimes more than once: check every 4 seconds for up to 10 minutes
+let pollTimer = null;
+function poll(cfg, q, after, until) {
+  clearTimeout(pollTimer);
+  if (Date.now() > until) return;
+  pollTimer = setTimeout(() => {
+    fetch("https://" + cfg.r + "/poll", { method: "POST", headers: { Authorization: "Bearer " + cfg.k, "Content-Type": "application/json" }, body: JSON.stringify({ after }) })
+      .then(r => r.json()).then(d => {
+        if (d.gone) return drawAsk(q, "The live session closed.");
+        const rs = d.replies || [];
+        if (rs.length) { const a = rs[rs.length - 1].text; after = rs[rs.length - 1].seq; store.set("lastAsk", { q, a }); drawAsk(q, a); }
+        poll(cfg, q, after, until);
+      }).catch(() => poll(cfg, q, after, until));
+  }, 4000);
+}
 { const l = store.get("lastAsk", null); drawAsk(l && l.q, l && l.a); }
 
 // ---------- navigation: the glasses send arrow keys for swipes and Enter for a tap, never a positioned click
