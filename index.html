@@ -2,74 +2,71 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <meta name="robots" content="noindex,nofollow">
 <title>Pb HUD</title>
 <style>
-/* Glasses display is 600x600 and black is see-through. Sizes are in cqw so the page also previews on a phone. */
+/* Meta's rules for this display: 600x600, black is see-through, bright colours on black, no scrolling,
+   text 16px or more, every target at least 88px tall, and a focus highlight that is always visible.
+   Sizes are in cqw (1cqw = 6px on the glasses) so the page also previews on a phone. */
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:#000;color:#fff;font-family:-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif}
+html,body{height:100%;background:#000;color:#fff;font-family:-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif;overflow:hidden}
 body{display:flex;align-items:center;justify-content:center}
 #lens{width:min(100vw,100vh,600px);aspect-ratio:1/1;container-type:inline-size;overflow:hidden}
-#app{height:100%;display:flex;flex-direction:column;padding:4cqw;gap:3cqw}
-nav{display:flex;gap:2cqw}
-button,input{font:inherit;color:inherit}
-button{background:#111;border:.4cqw solid #333;border-radius:2.5cqw;cursor:pointer}
-/* The glasses move focus with swipes and press Enter on the focused element, so focus must always be obvious. */
-button:focus,input:focus{outline:.7cqw solid #7bdff2;outline-offset:.4cqw}
-nav button{flex:1;font-size:4cqw;padding:2cqw 0;color:#9aa3ad;letter-spacing:.06em;text-transform:uppercase}
-nav button[aria-selected="true"]{color:#000;background:#ffd166;border-color:#ffd166;font-weight:700}
-section{flex:1;display:flex;flex-direction:column;gap:2.5cqw;min-height:0}
+#app{height:100%;display:flex;flex-direction:column;padding:4cqw;gap:2.4cqw}
+.hd{display:flex;justify-content:space-between;align-items:baseline}
+.hd b{font-size:7cqw;font-weight:700}
+.hd span{font-size:3.8cqw;color:#ffd166;font-weight:600}
+section{flex:1;display:flex;flex-direction:column;gap:2cqw;min-height:0}
 section[hidden]{display:none}
-.lab{font-size:3.4cqw;color:#9aa3ad;letter-spacing:.08em;text-transform:uppercase}
-.row{display:flex;align-items:center;gap:3cqw;font-size:5.2cqw;padding:2cqw 2.5cqw;border-radius:2.5cqw;background:#0d0d0d;border:.4cqw solid #262626;cursor:pointer;min-height:11cqw}
-.row .box{width:7cqw;height:7cqw;border:.6cqw solid #9aa3ad;border-radius:1.6cqw;flex:none;background:none}
+button,input{font:inherit;color:inherit;background:#000;border:.4cqw solid #4a525c;border-radius:3.5cqw;transition:all 150ms ease}
+button{cursor:pointer}
+button:focus,input:focus{outline:none;border-color:#00d4ff;box-shadow:0 0 3.4cqw rgba(0,212,255,.55)}
+.lab{font-size:3.4cqw;color:#b8c0c8;letter-spacing:.1em;text-transform:uppercase}
+#tasks{display:flex;flex-direction:column;gap:2cqw}
+.row{display:flex;gap:2cqw;height:14.7cqw}
+.row .box{width:14.7cqw;flex:none;display:flex;align-items:center;justify-content:center;font-size:8cqw;font-weight:700;color:#000}
 .row.done .box{background:#5be38a;border-color:#5be38a}
-.row.done .txt{color:#777;text-decoration:line-through}
-.row .txt{flex:1;min-width:0;background:none;border:0;border-radius:1.5cqw;padding:.8cqw 1cqw;text-overflow:ellipsis}
-.row .txt::placeholder,.noteform input::placeholder{color:#666}
-.habits{display:flex;gap:2cqw}
-.habits .row{flex:1;justify-content:center;font-size:4.2cqw;padding:2cqw 1cqw}
-.habits .row.done{background:#143d22;border-color:#5be38a}
-.big{font-size:15cqw;font-weight:700;line-height:1;color:#ffd166}
-.sub{font-size:3.8cqw;color:#c9ced4}
-.line{display:flex;justify-content:space-between;align-items:baseline;font-size:4.8cqw;border-top:.3cqw solid #333;padding-top:2.2cqw}
-.sys{font-size:4.2cqw;display:flex;flex-direction:column;gap:1.2cqw}
-.sys span{display:flex;gap:2.5cqw;align-items:center}
-.dot{width:2.6cqw;height:2.6cqw;border-radius:50%;flex:none}
-.ok{background:#5be38a}.bad{background:#ff6b6b}.off{background:#666}
-.timer{display:flex;align-items:center;gap:3cqw}
-.timer .t{font-size:13cqw;font-weight:700;font-variant-numeric:tabular-nums;flex:1}
-.timer button{font-size:4.6cqw;padding:3cqw 4cqw}
-.noteform{display:flex;gap:2cqw}
-.noteform input{flex:1;min-width:0;font-size:4.6cqw;background:#0d0d0d;border:.4cqw solid #333;border-radius:2.5cqw;padding:2.5cqw}
-.notes{display:flex;flex-direction:column;gap:1.5cqw;font-size:4.2cqw;color:#c9ced4;overflow:hidden}
+.row .txt{flex:1;min-width:0;font-size:5.2cqw;padding:0 3cqw;text-overflow:ellipsis}
+.row.done .txt{color:#8d949c;text-decoration:line-through}
+input::placeholder{color:#8d949c}
+.habits{display:grid;grid-template-columns:repeat(4,1fr);gap:2cqw;margin-top:auto}
+.habits button{height:14.7cqw;font-size:3.8cqw;font-weight:600;padding:0 1cqw}
+.habits button.done{border-color:#5be38a;color:#5be38a}
+.timer{display:flex;align-items:center;gap:2cqw}
+.timer .t{font-size:15cqw;font-weight:700;font-variant-numeric:tabular-nums;flex:1;line-height:1}
+.timer button{height:14.7cqw;font-size:4.4cqw;font-weight:600;padding:0 3.4cqw}
+#noteIn{height:14.7cqw;width:100%;font-size:4.8cqw;padding:0 3cqw}
+.notes{display:flex;flex-direction:column;gap:1.5cqw;font-size:4cqw;overflow:hidden}
 .notes div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.notes time{color:#777;margin-right:2cqw}
-.foot{font-size:3.2cqw;color:#666;margin-top:auto}
+.notes time{color:#b8c0c8;margin-right:2cqw}
+.big{font-size:14cqw;font-weight:700;line-height:1;color:#ffd166}
+.sub{font-size:3.8cqw;color:#b8c0c8}
+.line{display:flex;justify-content:space-between;align-items:baseline;gap:3cqw;font-size:4.6cqw;border-top:.3cqw solid #4a525c;padding-top:2cqw}
+.line b{text-align:right}
+.sys{font-size:4cqw;display:flex;flex-direction:column;gap:1cqw}
+.sys span{display:flex;gap:2.5cqw;align-items:center}
+.dot{width:2.8cqw;height:2.8cqw;border-radius:50%;flex:none}
+.ok{background:#5be38a}.bad{background:#ff6b6b}.off{background:#8d949c}
+.foot{font-size:3.2cqw;color:#b8c0c8;margin-top:auto}
+.pages{display:flex;gap:1.8cqw;justify-content:center}
+.pages i{width:2cqw;height:2cqw;border-radius:50%;background:#4a525c}
+.pages i.on{background:#fff;width:5cqw;border-radius:1cqw}
 </style>
 </head>
 <body>
 <div id="lens"><div id="app">
-  <nav role="tablist">
-    <button role="tab" data-tab="day" aria-selected="true">Day</button>
-    <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
-    <button role="tab" data-tab="trade" aria-selected="false">Trading</button>
-  </nav>
+  <div class="hd"><b id="title">Today</b><span id="sub"></span></div>
 
   <section id="day">
-    <span class="lab" id="dayLab">Today's top 3</span>
     <div id="tasks"></div>
-    <span class="lab">Habits</span>
     <div class="habits" id="habits"></div>
-    <span class="foot">Select a box to tick it. Select the text to change it.</span>
   </section>
 
   <section id="notes" hidden>
-    <span class="lab">Focus timer</span>
     <div class="timer"><span class="t" id="tm">25:00</span><button id="tmBtn">Start</button><button id="tmReset">Reset</button></div>
     <span class="lab">Quick note</span>
-    <form class="noteform" id="noteForm"><input id="noteIn" placeholder="Select to say or type a note" autocomplete="off"></form>
+    <form id="noteForm"><input id="noteIn" placeholder="Select to say a note" autocomplete="off"></form>
     <div class="notes" id="noteList"></div>
     <span class="foot" id="noteFoot"></span>
   </section>
@@ -79,12 +76,13 @@ section[hidden]{display:none}
     <span class="big" id="daySize">—</span>
     <span class="sub" id="daySub">Not connected yet.</span>
     <div class="line"><span>Clean run B</span><b id="crb">—</b></div>
-    <div class="line"><span>Research</span><b id="research" style="font-size:4cqw;font-weight:500;text-align:right">—</b></div>
+    <div class="line"><span>Research</span><b id="research" style="font-size:3.8cqw;font-weight:500">—</b></div>
     <div class="sys" id="sys"></div>
     <span class="foot" id="upd"></span>
   </section>
-</div></div>
 
+  <div class="pages" id="pages"><i></i><i></i><i></i></div>
+</div></div>
 
 <script>
 // ---------- storage (everything personal stays on this device)
@@ -95,15 +93,19 @@ const store = {
 const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const $ = id => document.getElementById(id);
 
-// ---------- tabs
-const tabs = [...document.querySelectorAll("nav button")];
+// ---------- screens (swipe sideways past the edge of a screen to change it)
+const SCREENS = [["day", "Today"], ["notes", "Focus"], ["trade", "Trading"]];
+let cur = "day";
 function show(name) {
-  tabs.forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
-  ["day", "notes", "trade"].forEach(s => $(s).hidden = s !== name);
-  store.set("tab", name);
+  cur = name;
+  SCREENS.forEach(([id, title], i) => { $(id).hidden = id !== name; $("pages").children[i].className = id === name ? "on" : ""; if (id === name) $("title").textContent = title; });
+  store.set("tab", name); drawSub();
 }
-tabs.forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
-function step(d) { const i = tabs.findIndex(b => b.getAttribute("aria-selected") === "true"); show(tabs[(i + d + 3) % 3].dataset.tab); }
+function step(d) { const i = SCREENS.findIndex(x => x[0] === cur); show(SCREENS[(i + d + SCREENS.length) % SCREENS.length][0]); const f = focusables()[0]; if (f) f.focus(); else if (document.activeElement) document.activeElement.blur(); }
+function drawSub() {
+  const d = store.get("day", null), s = store.get("status", null);
+  $("sub").textContent = cur === "day" ? (d ? d.tasks.filter(t => t.done).length : 0) + " of 3 done" : cur === "notes" ? "" : (s && s.updated) || "";
+}
 let sx = null;
 addEventListener("touchstart", e => sx = e.touches[0].clientX, { passive: true });
 addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1); }, { passive: true });
@@ -121,10 +123,10 @@ function loadDay() {
 }
 function drawDay() {
   const d = loadDay(), box = $("tasks"), keep = document.activeElement && document.activeElement.dataset.k;
-  box.textContent = ""; box.style.cssText = "display:flex;flex-direction:column;gap:2cqw";
+  box.textContent = "";
   d.tasks.forEach((t, i) => {
     const r = document.createElement("div"); r.className = "row" + (t.done ? " done" : "");
-    const b = document.createElement("button"); b.className = "box"; b.dataset.k = "tick" + i; b.setAttribute("aria-label", (t.done ? "Untick" : "Tick") + " task " + (i + 1));
+    const b = document.createElement("button"); b.className = "box"; b.dataset.k = "tick" + i; b.textContent = t.done ? "\u2713" : ""; b.setAttribute("aria-label", (t.done ? "Untick" : "Tick") + " task " + (i + 1));
     // a real text field: selecting it on the glasses opens dictation / keyboard, which commits with a change event
     const x = document.createElement("input"); x.className = "txt"; x.dataset.k = "task" + i; x.value = t.text; x.placeholder = "Add task " + (i + 1); x.autocomplete = "off";
     b.addEventListener("click", () => { const dd = loadDay(); if (!dd.tasks[i].text) return; dd.tasks[i].done = !dd.tasks[i].done; store.set("day", dd); drawDay(); });
@@ -134,12 +136,11 @@ function drawDay() {
   const names = store.get("habitNames", ["Gym", "Water", "Read", "No phone"]), hb = $("habits");
   hb.textContent = "";
   names.forEach((n, i) => {
-    const r = document.createElement("button"); r.className = "row" + (d.habits[i] ? " done" : ""); r.dataset.k = "habit" + i; r.textContent = n; r.setAttribute("aria-pressed", !!d.habits[i]);
+    const r = document.createElement("button"); r.className = d.habits[i] ? "done" : ""; r.dataset.k = "habit" + i; r.textContent = n; r.setAttribute("aria-pressed", !!d.habits[i]);
     r.addEventListener("click", () => { const dd = loadDay(); dd.habits[i] = !dd.habits[i]; store.set("day", dd); drawDay(); });
     hb.append(r);
   });
-  const done = d.tasks.filter(t => t.done).length;
-  $("dayLab").textContent = "Today's top 3 · " + done + " of 3 done";
+  drawSub();
   if (keep) { const el = document.querySelector('[data-k="' + keep + '"]'); if (el) el.focus(); }
 }
 
@@ -167,8 +168,8 @@ setInterval(drawTimer, 1000);
 function drawNotes() {
   const n = store.get("notes", []), box = $("noteList");
   box.textContent = "";
-  n.slice(0, 3).forEach(x => { const d = document.createElement("div"), tm = document.createElement("time"); tm.textContent = x.t; d.append(tm, x.text); box.append(d); });
-  $("noteFoot").textContent = n.length ? n.length + " note" + (n.length > 1 ? "s" : "") + " saved on the glasses" : "No notes yet";
+  n.slice(0, 2).forEach(x => { const d = document.createElement("div"), tm = document.createElement("time"); tm.textContent = x.t; d.append(tm, x.text); box.append(d); });
+  $("noteFoot").textContent = n.length ? n.length + " note" + (n.length > 1 ? "s" : "") + " saved on the glasses" : "";
 }
 $("noteForm").addEventListener("submit", e => e.preventDefault());
 $("noteIn").addEventListener("change", () => {
@@ -187,7 +188,7 @@ function drawStatus(s) {
   $("research").textContent = s.research || "—";
   const box = $("sys"); box.textContent = "";
   (s.systems || []).forEach(x => { const r = document.createElement("span"), d = document.createElement("i"); d.className = "dot " + (x.ok === true ? "ok" : x.ok === false ? "bad" : "off"); r.append(d, x.text); box.append(r); });
-  $("upd").textContent = s.updated ? "Updated " + s.updated : "";
+  $("upd").textContent = ""; drawSub();
 }
 function loadStatus() {
   fetch("status.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(s => { store.set("status", s); drawStatus(s); })
@@ -195,16 +196,14 @@ function loadStatus() {
 }
 
 // ---------- navigation: the glasses send arrow keys for swipes and Enter for a tap, never a positioned click
-const selTab = () => tabs.find(b => b.getAttribute("aria-selected") === "true");
-tabs.forEach(b => b.addEventListener("focus", () => show(b.dataset.tab)));
+const focusables = () => [...document.querySelectorAll("#app button, #app input")].filter(el => el.offsetParent !== null);
 function move(key) {
-  const cur = document.activeElement, items = [...document.querySelectorAll("#app button, #app input")].filter(el => el.offsetParent !== null);
-  if (!items.includes(cur)) return selTab().focus();
-  const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+  const at = document.activeElement, items = focusables();
   const horiz = key === "ArrowLeft" || key === "ArrowRight", sign = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
-  let best = null, bestScore = Infinity; const cands = [];
+  if (!items.includes(at)) { if (horiz) step(sign); else if (items[0]) items[0].focus(); return; }
+  const c = at.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2, cands = [];
   items.forEach(el => {
-    if (el === cur) return;
+    if (el === at) return;
     const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
     const along = (horiz ? dx : dy) * sign, across = Math.abs(horiz ? dy : dx);
     if (along < 4 || (horiz && across > c.height)) return;
@@ -212,14 +211,13 @@ function move(key) {
   });
   // up/down goes to the nearest row first, then the closest item in it; left/right stays in the row
   const near = Math.min(...cands.map(x => x.along));
+  let best = null, bestScore = Infinity;
   cands.forEach(x => { if (!horiz && x.along > near + 8) return; const score = horiz ? x.along : x.across; if (score < bestScore) { bestScore = score; best = x.el; } });
-  if (best && tabs.includes(best) && !tabs.includes(cur)) best = selTab();   // going up lands on the open tab, not a neighbour
-  if (best) best.focus();
-  else if (horiz) { step(sign); selTab().focus(); }                          // nothing further sideways: next screen
+  if (best) best.focus(); else if (horiz) step(sign);
 }
 addEventListener("keydown", e => { if (e.key.startsWith("Arrow")) { e.preventDefault(); move(e.key); } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { drawDay(); drawTimer(); loadStatus(); } });
-show(store.get("tab", "day")); selTab().focus(); drawDay(); drawTimer(); drawNotes(); loadStatus();
+show(store.get("tab", "day")); drawDay(); { const f = focusables()[0]; if (f) f.focus(); } drawTimer(); drawNotes(); loadStatus();
 setInterval(loadStatus, 5 * 60 * 1000);
 </script>
 </body>
