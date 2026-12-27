@@ -36,7 +36,9 @@ input::placeholder{color:#8d949c}
 .timer{display:flex;align-items:center;gap:2cqw}
 .timer .t{font-size:15cqw;font-weight:700;font-variant-numeric:tabular-nums;flex:1;line-height:1}
 .timer button{height:14.7cqw;font-size:4.4cqw;font-weight:600;padding:0 3.4cqw}
-#noteIn{height:14.7cqw;width:100%;font-size:4.8cqw;padding:0 3cqw}
+#noteIn,#askIn{height:14.7cqw;width:100%;font-size:4.8cqw;padding:0 3cqw}
+.asked{font-size:3.4cqw;color:#ffd166;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ans{font-size:4.4cqw;line-height:1.3;overflow:hidden;flex:1}
 .notes{display:flex;flex-direction:column;gap:1.5cqw;font-size:4cqw;overflow:hidden}
 .notes div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .notes time{color:#b8c0c8;margin-right:2cqw}
@@ -81,7 +83,13 @@ input::placeholder{color:#8d949c}
     <span class="foot" id="upd"></span>
   </section>
 
-  <div class="pages" id="pages"><i></i><i></i><i></i></div>
+  <section id="ask" hidden>
+    <form id="askForm"><input id="askIn" placeholder="Select to ask Claude" autocomplete="off"></form>
+    <span class="asked" id="asked"></span>
+    <div class="ans" id="ans"></div>
+  </section>
+
+  <div class="pages" id="pages"><i></i><i></i><i></i><i></i></div>
 </div></div>
 
 <script>
@@ -94,7 +102,7 @@ const today = () => { const d = new Date(); return d.getFullYear() + "-" + Strin
 const $ = id => document.getElementById(id);
 
 // ---------- screens (swipe sideways past the edge of a screen to change it)
-const SCREENS = [["day", "Today"], ["notes", "Focus"], ["trade", "Trading"]];
+const SCREENS = [["day", "Today"], ["notes", "Focus"], ["trade", "Trading"], ["ask", "Claude"]];
 let cur = "day";
 function show(name) {
   cur = name;
@@ -104,7 +112,7 @@ function show(name) {
 function step(d) { const i = SCREENS.findIndex(x => x[0] === cur); show(SCREENS[(i + d + SCREENS.length) % SCREENS.length][0]); const f = focusables()[0]; if (f) f.focus(); else if (document.activeElement) document.activeElement.blur(); }
 function drawSub() {
   const d = store.get("day", null), s = store.get("status", null);
-  $("sub").textContent = cur === "day" ? (d ? d.tasks.filter(t => t.done).length : 0) + " of 3 done" : cur === "notes" ? "" : (s && s.updated) || "";
+  $("sub").textContent = cur === "day" ? (d ? d.tasks.filter(t => t.done).length : 0) + " of 3 done" : cur === "trade" ? (s && s.updated) || "" : "";
 }
 let sx = null;
 addEventListener("touchstart", e => sx = e.touches[0].clientX, { passive: true });
@@ -194,6 +202,23 @@ function loadStatus() {
   fetch("status.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(s => { store.set("status", s); drawStatus(s); })
     .catch(() => { const s = store.get("status", null); if (s) drawStatus(s); else $("daySub").textContent = "Could not load status."; });
 }
+
+// ---------- ask Claude (goes to a relay on the Mac; its address and passcode arrive once after # and stay on this device)
+{ const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("k") && /^[a-z0-9.-]+$/i.test(h.get("r") || "")) { store.set("relay", { k: h.get("k"), r: h.get("r") }); history.replaceState(null, "", location.pathname); } }
+function drawAsk(q, a) { $("asked").textContent = q || ""; $("ans").textContent = a || (store.get("relay", null) ? "Ask anything. Answers come from Claude on your Mac." : "Not connected to the Mac yet."); }
+let asking = false;
+$("askForm").addEventListener("submit", e => e.preventDefault());
+$("askIn").addEventListener("change", () => {
+  const q = $("askIn").value.trim(), cfg = store.get("relay", null); if (!q || !cfg || asking) return;
+  $("askIn").value = ""; asking = true; drawAsk(q, "Thinking\u2026");
+  const ctx = loadDay().tasks.map((t, i) => (i + 1) + ". " + (t.text ? t.text + (t.done ? " (done)" : " (not done)") : "empty")).join("; ");
+  fetch("https://" + cfg.r + "/ask", { method: "POST", headers: { Authorization: "Bearer " + cfg.k, "Content-Type": "application/json" }, body: JSON.stringify({ q, ctx }) })
+    .then(r => r.json()).then(d => { const a = d.a || d.error || "No answer."; store.set("lastAsk", { q, a }); drawAsk(q, a); })
+    .catch(() => drawAsk(q, "Could not reach the Mac."))
+    .finally(() => asking = false);
+});
+{ const l = store.get("lastAsk", null); drawAsk(l && l.q, l && l.a); }
 
 // ---------- navigation: the glasses send arrow keys for swipes and Enter for a tap, never a positioned click
 const focusables = () => [...document.querySelectorAll("#app button, #app input")].filter(el => el.offsetParent !== null);
