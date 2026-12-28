@@ -42,6 +42,13 @@ input::placeholder{color:#8d949c}
 .opts{display:flex;gap:2cqw;margin-top:auto}
 .opts button{height:14.7cqw;font-size:3.8cqw;line-height:1.15;font-weight:600;padding:0 1.5cqw;flex:1;min-width:0;overflow:hidden;overflow-wrap:anywhere}
 .opts button.voice{flex:0 0 22cqw}
+.opts.col{flex-direction:column}
+.opts.col button{flex:none}
+.learn{display:flex;flex-direction:column;gap:2cqw;flex:1;min-height:0;overflow:hidden}
+.learn h2{font-size:5.2cqw;color:#ffd166;margin:0;line-height:1.12}
+.learn img{width:100%;height:22cqw;object-fit:contain}
+.learn p{font-size:4.2cqw;line-height:1.25;margin:0}
+.learn .big{text-align:center;margin-top:6cqw}
 .opts button.on{border-color:#5be38a;color:#5be38a}
 .notes{display:flex;flex-direction:column;gap:1.5cqw;font-size:4cqw;overflow:hidden}
 .notes div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -94,7 +101,12 @@ input::placeholder{color:#8d949c}
     <div class="opts" id="opts"></div>
   </section>
 
-  <div class="pages" id="pages"><i></i><i></i><i></i><i></i></div>
+  <section id="learn" hidden>
+    <div class="learn" id="learnBody"></div>
+    <div class="opts" id="learnBtns"></div>
+  </section>
+
+  <div class="pages" id="pages"><i></i><i></i><i></i><i></i><i></i></div>
 </div></div>
 
 <script>
@@ -107,7 +119,7 @@ const today = () => { const d = new Date(); return d.getFullYear() + "-" + Strin
 const $ = id => document.getElementById(id);
 
 // ---------- screens (swipe sideways past the edge of a screen to change it)
-const SCREENS = [["day", "Today"], ["notes", "Focus"], ["trade", "Trading"], ["ask", "Claude"]];
+const SCREENS = [["day", "Today"], ["notes", "Focus"], ["trade", "Trading"], ["ask", "Claude"], ["learn", "Learn"]];
 let cur = "day";
 function show(name) {
   cur = name;
@@ -117,7 +129,7 @@ function show(name) {
 function step(d) { const i = SCREENS.findIndex(x => x[0] === cur); show(SCREENS[(i + d + SCREENS.length) % SCREENS.length][0]); const f = focusables()[0]; if (f) f.focus(); else if (document.activeElement) document.activeElement.blur(); }
 function drawSub() {
   const d = store.get("day", null), s = store.get("status", null);
-  $("sub").textContent = cur === "day" ? (d ? d.tasks.filter(t => t.done).length : 0) + " of 3 done" : cur === "trade" ? (s && s.updated) || "" : "";
+  $("sub").textContent = cur === "day" ? (d ? d.tasks.filter(t => t.done).length : 0) + " of 3 done" : cur === "trade" ? (s && s.updated) || "" : cur === "learn" ? learnSub() : "";
 }
 let sx = null;
 addEventListener("touchstart", e => sx = e.touches[0].clientX, { passive: true });
@@ -281,8 +293,49 @@ function move(key) {
 }
 addEventListener("keydown", e => { if (e.key.startsWith("Arrow")) { e.preventDefault(); move(e.key); } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { drawDay(); drawTimer(); loadStatus(); } });
+// ---------- learn (lessons are written on the Mac and fetched with the passcode; each ends with a short quiz)
+const L = { mode: "list", list: store.get("lessonList", []), lesson: null, i: 0, score: 0, picked: null };
+function learnSub() { const l = L.lesson; return L.mode === "card" ? (L.i + 1) + " of " + l.cards.length : L.mode === "quiz" ? "Quiz " + (L.i + 1) + " of " + l.quiz.length : ""; }
+function relayPost(path, body) { const cfg = store.get("relay", null); if (!cfg) return Promise.reject(); return fetch("https://" + cfg.r + path, { method: "POST", headers: { Authorization: "Bearer " + cfg.k, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json()); }
+function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+function startLesson(d, id) { if (!d || !d.cards || !d.quiz) return; d.id = id; L.lesson = d; L.mode = "card"; L.i = 0; drawLearn("next"); }
+function openLesson(id) { relayPost("/lesson", { id }).then(d => { store.set("lesson." + id, d); startLesson(d, id); }).catch(() => startLesson(store.get("lesson." + id, null), id)); }
+function loadLessons() { relayPost("/lesson", {}).then(d => { L.list = d.list || []; store.set("lessonList", L.list); if (L.mode === "list") drawLearn(document.activeElement && document.activeElement.dataset.k); }).catch(() => {}); }
+function drawLearn(focusKey) {
+  const body = $("learnBody"), btns = $("learnBtns"), les = L.lesson; body.textContent = ""; btns.textContent = ""; btns.className = "opts";
+  const add = (label, k, fn) => { const b = el("button", label); b.dataset.k = k; b.addEventListener("click", fn); btns.appendChild(b); };
+  if (L.mode === "list") {
+    const sc = store.get("scores", {});
+    body.appendChild(el("p", L.list.length ? "Pick a lesson. Each ends with a quick quiz." : store.get("relay", null) ? "No lessons yet. Ask Claude to make one." : "Not connected to the Mac yet."));
+    btns.className = "opts col";
+    L.list.slice(0, 3).forEach((x, i) => add(x.title + (sc[x.id] ? "  \u00b7  " + sc[x.id] : ""), "l" + i, () => openLesson(x.id)));
+  } else if (L.mode === "card") {
+    const c = les.cards[L.i], last = L.i === les.cards.length - 1;
+    body.appendChild(el("h2", c.h));
+    if (c.svg) { const im = el("img"); im.alt = ""; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(c.svg); body.appendChild(im); }
+    body.appendChild(el("p", c.t));
+    add("Back", "back", () => { if (L.i) L.i--; else L.mode = "list"; drawLearn("back"); });
+    add(last ? "Start quiz" : "Next", "next", () => { if (!last) L.i++; else { L.mode = "quiz"; L.i = 0; L.score = 0; L.picked = null; } drawLearn("next"); });
+  } else if (L.mode === "quiz") {
+    const q = les.quiz[L.i], last = L.i === les.quiz.length - 1;
+    body.appendChild(el("h2", q.q));
+    if (L.picked === null) { btns.className = "opts col"; q.opts.forEach((o, i) => add(o, "o" + i, () => { L.picked = i; if (i === q.a) L.score++; drawLearn("next"); })); }
+    else {
+      body.appendChild(el("p", (L.picked === q.a ? "Right. " : "Not quite. Answer: " + q.opts[q.a] + ". ") + (q.why || "")));
+      add(last ? "See score" : "Next", "next", () => { L.picked = null; if (!last) L.i++; else { L.mode = "done"; const sc = store.get("scores", {}); sc[les.id] = L.score + "/" + les.quiz.length; store.set("scores", sc); } drawLearn("next"); });
+    }
+  } else {
+    body.appendChild(el("h2", les.title)); body.appendChild(el("div", L.score + " of " + les.quiz.length, "big")); if (les.source) body.appendChild(el("p", "Source: " + les.source));
+    add("Again", "back", () => { L.mode = "card"; L.i = 0; drawLearn("next"); });
+    add("Lessons", "next", () => { L.mode = "list"; drawLearn(); });
+  }
+  drawSub();
+  if (cur === "learn") { const f = (focusKey && btns.querySelector('[data-k="' + focusKey + '"]')) || btns.querySelector("button"); if (f) f.focus(); }
+}
+drawLearn(); loadLessons();
+
 // the glasses keep an old copy of this page: on start, ask the server for the newest and switch to it if it changed
-const VERSION = "5";
+const VERSION = "6";
 fetch("./?t=" + Date.now(), { cache: "no-store" }).then(r => r.text()).then(t => { const m = t.match(/const VERSION = "(\d+)"/); if (m && m[1] !== VERSION && !location.search.includes("v=" + m[1])) location.replace(location.pathname + "?v=" + m[1]); }).catch(() => {});
 show(store.get("tab", "day")); drawDay(); { const f = focusables()[0]; if (f) f.focus(); } drawTimer(); drawNotes(); loadStatus();
 setInterval(loadStatus, 5 * 60 * 1000);
