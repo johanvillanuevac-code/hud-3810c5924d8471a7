@@ -42,6 +42,13 @@ input::placeholder{color:#8d949c}
 .opts{display:flex;gap:2cqw;margin-top:auto}
 .opts button{height:14.7cqw;font-size:3.8cqw;line-height:1.15;font-weight:600;padding:0 1.5cqw;flex:1;min-width:0;overflow:hidden;overflow-wrap:anywhere}
 .opts button.voice{flex:0 0 22cqw}
+.read{display:flex;flex-direction:column;gap:2cqw;flex:1;min-height:0;overflow:hidden}
+.read h2{font-size:5cqw;color:#ffd166;margin:0;line-height:1.15}
+.read p{font-size:4.4cqw;line-height:1.3;margin:0}
+.read .chk{display:flex;align-items:center;gap:3cqw;min-height:14.7cqw;flex:none;text-align:left;font-size:4.2cqw;line-height:1.2;font-weight:600;padding:1cqw 2.5cqw}
+.read .chk i{width:8.5cqw;height:8.5cqw;flex:none;border:.5cqw solid #8d949c;border-radius:1.6cqw;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:6cqw;color:#000}
+.read .chk.done i{background:#5be38a;border-color:#5be38a}
+.read .chk.done span{color:#8d949c;text-decoration:line-through}
 .opts.col{flex-direction:column}
 .opts.col button{flex:none}
 .learn{display:flex;flex-direction:column;gap:2cqw;flex:1;min-height:0;overflow:hidden}
@@ -107,7 +114,12 @@ input::placeholder{color:#8d949c}
     <div class="opts" id="learnBtns"></div>
   </section>
 
-  <div class="pages" id="pages"><i></i><i></i><i></i><i></i><i></i></div>
+  <section id="read" hidden>
+    <div class="read" id="readBody"></div>
+    <div class="opts" id="readBtns"></div>
+  </section>
+
+  <div class="pages" id="pages"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div></div>
 
 <script>
@@ -120,17 +132,17 @@ const today = () => { const d = new Date(); return d.getFullYear() + "-" + Strin
 const $ = id => document.getElementById(id);
 
 // ---------- screens (swipe sideways past the edge of a screen to change it)
-const SCREENS = [["day", "Today"], ["notes", "Focus"], ["trade", "Trading"], ["ask", "Claude"], ["learn", "Learn"]];
+const SCREENS = [["day", "Today"], ["notes", "Focus"], ["trade", "Trading"], ["ask", "Claude"], ["learn", "Learn"], ["read", "Read"]];
 let cur = "day";
 function show(name) {
   cur = name;
   SCREENS.forEach(([id, title], i) => { $(id).hidden = id !== name; $("pages").children[i].className = id === name ? "on" : ""; if (id === name) $("title").textContent = title; });
-  store.set("tab", name); drawSub();
+  store.set("tab", name); if (name === "read") drawRead(); drawSub();
 }
 function step(d) { const i = SCREENS.findIndex(x => x[0] === cur); show(SCREENS[(i + d + SCREENS.length) % SCREENS.length][0]); const f = focusables()[0]; if (f) f.focus(); else if (document.activeElement) document.activeElement.blur(); }
 function drawSub() {
   const d = store.get("day", null), s = store.get("status", null);
-  $("sub").textContent = cur === "day" ? (d ? d.tasks.filter(t => t.done).length : 0) + " of 3 done" : cur === "trade" ? (s && s.updated) || "" : cur === "learn" ? learnSub() : "";
+  $("sub").textContent = cur === "day" ? (d ? d.tasks.filter(t => t.done).length : 0) + " of 3 done" : cur === "trade" ? (s && s.updated) || "" : cur === "learn" ? learnSub() : cur === "read" ? readSub() : "";
 }
 let sx = null;
 addEventListener("touchstart", e => sx = e.touches[0].clientX, { passive: true });
@@ -341,8 +353,56 @@ function drawLearn(focusKey) {
 }
 drawLearn(); loadLessons();
 
+// ---------- read (notes kept on the Mac as text; "- [ ] item" lines become check marks whose state stays on this device)
+const N = { mode: "list", list: store.get("noteList", []), note: null, starts: [0], end: 0 };
+function parseNote(text) {
+  const items = [];
+  text.split("\n").forEach((raw, n) => {
+    const l = raw.trim(); if (!l || (n === 0 && l.startsWith("# "))) return;
+    const c = l.match(/^[-*] \[( |x|X)\] (.+)$/);
+    if (c) return items.push({ k: "check", t: c[2], on: c[1] !== " " });
+    if (/^#+ /.test(l)) return items.push({ k: "h", t: l.replace(/^#+ /, "") });
+    const t = l.replace(/^[-*] /, "\u2022 ");
+    (t.length > 200 ? t.match(/[^.!?]+[.!?]*\s*/g) : [t]).reduce((acc, part) => { if (acc.length && (acc[acc.length - 1] + part).length <= 200) acc[acc.length - 1] += part; else acc.push(part); return acc; }, []).forEach(x => items.push({ k: "p", t: x.trim() }));
+  });
+  return items;
+}
+function checked(it) { const c = store.get("checks." + N.note.id, {}); return it.t in c ? c[it.t] : it.on; }
+function readSub() { if (N.mode !== "note") return ""; const cs = N.note.items.filter(i => i.k === "check"); return cs.length ? cs.filter(checked).length + " of " + cs.length + " done" : "Page " + N.starts.length; }
+function startNote(d, id) { if (!d || typeof d.text !== "string") return; N.note = { id, title: d.title || id, items: parseNote(d.text) }; N.mode = "note"; N.starts = [0]; drawRead("next"); drawSub(); }
+function openNote(id) { relayPost("/note", { id }).then(d => { store.set("note." + id, d); startNote(d, id); }).catch(() => startNote(store.get("note." + id, null), id)); }
+function loadNotes() { relayPost("/note", {}).then(d => { N.list = d.list || []; store.set("noteList", N.list); if (N.mode === "list" && cur === "read") drawRead(document.activeElement && document.activeElement.dataset.k); }).catch(() => {}); }
+function drawRead(focusKey) {
+  const body = $("readBody"), btns = $("readBtns"); body.textContent = ""; btns.textContent = ""; btns.className = "opts";
+  const add = (label, k, fn) => { const b = el("button", label); b.dataset.k = k; b.addEventListener("click", fn); btns.appendChild(b); };
+  if (N.mode === "list") {
+    body.appendChild(el("p", N.list.length ? "Pick something to read." : store.get("relay", null) ? "Nothing to read yet. Ask Claude to send a note." : "Not connected to the Mac yet."));
+    btns.className = "opts col";
+    N.list.slice(0, 3).forEach((x, i) => add(x.title, "n" + i, () => openNote(x.id)));
+  } else {
+    const its = N.note.items, start = N.starts[N.starts.length - 1]; let j = start;
+    // the buttons go in first so the page is measured at its real height
+    add(N.starts.length > 1 ? "Back" : "Notes", "back", () => { if (N.starts.length > 1) N.starts.pop(); else N.mode = "list"; drawRead("back"); drawSub(); });
+    add("Next", "next", () => { N.starts.push(N.end); drawRead("next"); drawSub(); });
+    if (start === 0) body.appendChild(el("h2", N.note.title));
+    for (; j < its.length; j++) {   // fill the page until the next item would not fit
+      const it = its[j], idx = j; let e;
+      if (it.k === "check") {
+        e = el("button", "", "chk" + (checked(it) ? " done" : "")); e.dataset.k = "c" + j; e.appendChild(el("i", checked(it) ? "\u2713" : "")); e.appendChild(el("span", it.t)); e.setAttribute("aria-pressed", checked(it));
+        e.addEventListener("click", () => { const c = store.get("checks." + N.note.id, {}); c[it.t] = !checked(it); store.set("checks." + N.note.id, c); drawRead("c" + idx); drawSub(); });
+      } else e = el(it.k === "h" ? "h2" : "p", it.t);
+      body.appendChild(e);
+      if (body.scrollHeight > body.clientHeight + 1 && j > start) { body.removeChild(e); break; }
+    }
+    N.end = j;
+    if (j >= its.length) btns.removeChild(btns.lastChild);
+  }
+  if (cur === "read") { const sec = $("read"), f = (focusKey && sec.querySelector('[data-k="' + focusKey + '"]')) || sec.querySelector("button"); if (f) f.focus(); }
+}
+loadNotes();
+
 // the glasses keep an old copy of this page: on start, ask the server for the newest and switch to it if it changed
-const VERSION = "7";
+const VERSION = "8";
 fetch("./?t=" + Date.now(), { cache: "no-store" }).then(r => r.text()).then(t => { const m = t.match(/const VERSION = "(\d+)"/); if (m && m[1] !== VERSION && !location.search.includes("v=" + m[1])) location.replace(location.pathname + "?v=" + m[1]); }).catch(() => {});
 show(store.get("tab", "day")); drawDay(); { const f = focusables()[0]; if (f) f.focus(); } drawTimer(); drawNotes(); loadStatus();
 setInterval(loadStatus, 5 * 60 * 1000);
