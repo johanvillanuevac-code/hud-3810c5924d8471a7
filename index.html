@@ -39,6 +39,10 @@ input::placeholder{color:#8d949c}
 #noteIn,#askIn{height:14.7cqw;width:100%;font-size:4.8cqw;padding:0 3cqw}
 .asked{font-size:3.4cqw;color:#ffd166;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ans{font-size:4.4cqw;line-height:1.3;overflow:hidden;flex:1}
+.opts{display:flex;gap:2cqw;margin-top:auto}
+.opts button{height:14.7cqw;font-size:3.8cqw;font-weight:600;padding:0 1cqw;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opts button.voice{flex:0 0 22cqw}
+.opts button.on{border-color:#5be38a;color:#5be38a}
 .notes{display:flex;flex-direction:column;gap:1.5cqw;font-size:4cqw;overflow:hidden}
 .notes div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .notes time{color:#b8c0c8;margin-right:2cqw}
@@ -87,6 +91,7 @@ input::placeholder{color:#8d949c}
     <form id="askForm"><input id="askIn" placeholder="Select to ask Claude" autocomplete="off"></form>
     <span class="asked" id="asked"></span>
     <div class="ans" id="ans"></div>
+    <div class="opts" id="opts"></div>
   </section>
 
   <div class="pages" id="pages"><i></i><i></i><i></i><i></i></div>
@@ -206,21 +211,35 @@ function loadStatus() {
 // ---------- ask Claude (goes to a relay on the Mac; its address and passcode arrive once after # and stay on this device)
 { const h = new URLSearchParams(location.hash.slice(1));
   if (h.get("k") && /^[a-z0-9.-]+$/i.test(h.get("r") || "")) { store.set("relay", { k: h.get("k"), r: h.get("r") }); history.replaceState(null, "", location.pathname); } }
-function drawAsk(q, a) { $("asked").textContent = q || ""; $("ans").textContent = a || (store.get("relay", null) ? "Ask anything. Answers come from Claude on your Mac." : "Not connected to the Mac yet."); }
+// a reply may end with a line like [[Yes|No|Later]]: those become buttons. A reply starting with ~ is a progress note.
+function drawAsk(q, a) {
+  let opts = [];
+  if (a) { const m = a.match(/\n?\[\[([^\]]+)\]\]\s*$/); if (m) { opts = m[1].split("|").map(x => x.trim()).filter(Boolean).slice(0, 3); a = a.slice(0, m.index).trim(); } }
+  $("asked").textContent = q || "";
+  $("ans").textContent = a || (store.get("relay", null) ? "Ask anything. Answers come from Claude on your Mac." : "Not connected to the Mac yet.");
+  const box = $("opts"), keep = document.activeElement && document.activeElement.dataset.k; box.textContent = "";
+  opts.forEach((o, i) => { const b = document.createElement("button"); b.dataset.k = "opt" + i; b.textContent = o; b.addEventListener("click", () => send(o)); box.appendChild(b); });
+  const v = document.createElement("button"), on = store.get("voice", false); v.className = "voice" + (on ? " on" : ""); v.dataset.k = "voice"; v.textContent = on ? "Voice on" : "Voice off"; v.setAttribute("aria-pressed", on);
+  v.addEventListener("click", () => { store.set("voice", !store.get("voice", false)); const l = store.get("lastAsk", null); drawAsk(l && l.q, l && l.a); if (store.get("voice", false)) say("Voice on"); });
+  box.appendChild(v);
+  if (keep) { const f = box.querySelector('[data-k="' + keep + '"]'); if (f) f.focus(); }
+}
+function say(t) { try { if (!store.get("voice", false) || !window.speechSynthesis) return; speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(t.replace(/\n?\[\[[^\]]+\]\]\s*$/, ""))); } catch (e) {} }
 let asking = false;
 $("askForm").addEventListener("submit", e => e.preventDefault());
-$("askIn").addEventListener("change", () => {
-  const q = $("askIn").value.trim(), cfg = store.get("relay", null); if (!q || !cfg || asking) return;
-  $("askIn").value = ""; asking = true; drawAsk(q, "Thinking\u2026");
+$("askIn").addEventListener("change", () => { const q = $("askIn").value.trim(); $("askIn").value = ""; send(q); });
+function send(q) {
+  const cfg = store.get("relay", null); if (!q || !cfg || asking) return;
+  asking = true; drawAsk(q, "Thinking\u2026");
   const ctx = loadDay().tasks.map((t, i) => (i + 1) + ". " + (t.text ? t.text + (t.done ? " (done)" : " (not done)") : "empty")).join("; ");
   fetch("https://" + cfg.r + "/ask", { method: "POST", headers: { Authorization: "Bearer " + cfg.k, "Content-Type": "application/json" }, body: JSON.stringify({ q, ctx }) })
     .then(r => r.json()).then(d => {
       if (d.live) { drawAsk(q, "Sent to the live session\u2026"); $("sub").textContent = "LIVE"; return poll(cfg, q, d.seq, Date.now() + 10 * 60 * 1000); }
-      const a = d.a || d.error || "No answer."; store.set("lastAsk", { q, a }); drawAsk(q, a);
+      const a = d.a || d.error || "No answer."; store.set("lastAsk", { q, a }); drawAsk(q, a); say(a);
     })
     .catch(() => drawAsk(q, "Could not reach the Mac."))
     .finally(() => asking = false);
-});
+}
 // a live session answers when it is ready, sometimes more than once: check every 4 seconds for up to 10 minutes
 let pollTimer = null;
 function poll(cfg, q, after, until) {
@@ -231,7 +250,9 @@ function poll(cfg, q, after, until) {
       .then(r => r.json()).then(d => {
         if (d.gone) return drawAsk(q, "The live session closed.");
         const rs = d.replies || [];
-        if (rs.length) { const a = rs[rs.length - 1].text; after = rs[rs.length - 1].seq; store.set("lastAsk", { q, a }); drawAsk(q, a); }
+        if (rs.length) { let a = rs[rs.length - 1].text; after = rs[rs.length - 1].seq;
+          if (a[0] === "~") { $("sub").textContent = "WORKING"; a = "Working: " + a.slice(1).trim(); drawAsk(q, a); }
+          else { $("sub").textContent = "LIVE"; store.set("lastAsk", { q, a }); drawAsk(q, a); say(a); } }
         poll(cfg, q, after, until);
       }).catch(() => poll(cfg, q, after, until));
   }, 4000);
