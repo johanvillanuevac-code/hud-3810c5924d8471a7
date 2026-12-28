@@ -281,6 +281,9 @@ function move(key) {
 }
 addEventListener("keydown", e => { if (e.key.startsWith("Arrow")) { e.preventDefault(); move(e.key); } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { drawDay(); drawTimer(); loadStatus(); } });
+// the glasses keep an old copy of this page: on start, ask the server for the newest and switch to it if it changed
+const VERSION = "4";
+fetch("./?t=" + Date.now(), { cache: "no-store" }).then(r => r.text()).then(t => { const m = t.match(/const VERSION = "(\d+)"/); if (m && m[1] !== VERSION && !location.search.includes("v=" + m[1])) location.replace(location.pathname + "?v=" + m[1]); }).catch(() => {});
 show(store.get("tab", "day")); drawDay(); { const f = focusables()[0]; if (f) f.focus(); } drawTimer(); drawNotes(); loadStatus();
 setInterval(loadStatus, 5 * 60 * 1000);
 </script>
