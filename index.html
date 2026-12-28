@@ -257,7 +257,7 @@ function send(q) {
   const cfg = store.get("relay", null); if (!q || !cfg || asking) return;
   asking = true; drawAsk(q, "Thinking\u2026");
   const ctx = loadDay().tasks.map((t, i) => (i + 1) + ". " + (t.text ? t.text + (t.done ? " (done)" : " (not done)") : "empty")).join("; ");
-  fetch("https://" + cfg.r + "/ask", { method: "POST", headers: { Authorization: "Bearer " + cfg.k, "Content-Type": "application/json" }, body: JSON.stringify({ q, ctx }) })
+  fetch("https://" + cfg.r + "/ask", { method: "POST", headers: { Authorization: "Bearer " + cfg.k, "Content-Type": "application/json" }, body: JSON.stringify({ q, ctx, note: noteCtx() }) })
     .then(r => r.json()).then(d => {
       if (d.live) { drawAsk(q, "Sent to the live session\u2026"); $("sub").textContent = "LIVE"; return poll(cfg, q, d.seq, Date.now() + 10 * 60 * 1000); }
       const a = d.a || d.error || "No answer."; store.set("lastAsk", { q, a }); drawAsk(q, a); say(a);
@@ -354,7 +354,9 @@ function drawLearn(focusKey) {
 drawLearn(); loadLessons();
 
 // ---------- read (notes kept on the Mac as text; "- [ ] item" lines become check marks whose state stays on this device)
-const N = { mode: "list", list: store.get("noteList", []), note: null, starts: [0], end: 0 };
+const N = { mode: "list", list: store.get("noteList", []), note: null, all: null, starts: [0], end: 0 };
+// what Claude is told with a question: the note that is open and the lines not ticked yet
+function noteCtx() { if (!N.note) return ""; const left = (N.all || N.note.items).filter(i => i.k === "check" && !checked(i)).map(i => i.t); return N.note.title + ". Not ticked yet (" + left.length + "): " + left.join("; "); }
 function parseNote(text) {
   const items = [];
   text.split("\n").forEach((raw, n) => {
@@ -368,8 +370,8 @@ function parseNote(text) {
   return items;
 }
 function checked(it) { const c = store.get("checks." + N.note.id, {}); return it.t in c ? c[it.t] : it.on; }
-function readSub() { if (N.mode !== "note") return ""; const cs = N.note.items.filter(i => i.k === "check"); return cs.length ? cs.filter(checked).length + " of " + cs.length + " done" : "Page " + N.starts.length; }
-function startNote(d, id) { if (!d || typeof d.text !== "string") return; N.note = { id, title: d.title || id, items: parseNote(d.text) }; N.mode = "note"; N.starts = [0]; drawRead("next"); drawSub(); }
+function readSub() { if (N.mode !== "note") return ""; const cs = (N.all || N.note.items).filter(i => i.k === "check"); return cs.length ? cs.filter(checked).length + " of " + cs.length + " done" : "Page " + N.starts.length; }
+function startNote(d, id) { if (!d || typeof d.text !== "string") return; N.note = { id, title: d.title || id, items: parseNote(d.text) }; N.all = null; N.mode = "note"; N.starts = [0]; drawRead("next"); drawSub(); }
 function openNote(id) { relayPost("/note", { id }).then(d => { store.set("note." + id, d); startNote(d, id); }).catch(() => startNote(store.get("note." + id, null), id)); }
 function loadNotes() { relayPost("/note", {}).then(d => { N.list = d.list || []; store.set("noteList", N.list); if (N.mode === "list" && cur === "read") drawRead(document.activeElement && document.activeElement.dataset.k); }).catch(() => {}); }
 function drawRead(focusKey) {
@@ -383,8 +385,12 @@ function drawRead(focusKey) {
     const its = N.note.items, start = N.starts[N.starts.length - 1]; let j = start;
     // the buttons go in first so the page is measured at its real height
     add(N.starts.length > 1 ? "Back" : "Notes", "back", () => { if (N.starts.length > 1) N.starts.pop(); else N.mode = "list"; drawRead("back"); drawSub(); });
+    // "Left" shows only the lines not ticked yet; "All" goes back to the whole note
+    const nLeft = (N.all || its).filter(i => i.k === "check" && !checked(i)).length;
+    if (N.all) add("All", "left", () => { N.note.items = N.all; N.all = null; N.starts = [0]; drawRead("left"); drawSub(); });
+    else if (nLeft) add("Left " + nLeft, "left", () => { N.all = its; N.note.items = its.filter(i => i.k === "check" && !checked(i)); N.starts = [0]; drawRead("left"); drawSub(); });
     add("Next", "next", () => { N.starts.push(N.end); drawRead("next"); drawSub(); });
-    if (start === 0) body.appendChild(el("h2", N.note.title));
+    if (start === 0) body.appendChild(el("h2", N.all ? "Not ticked yet" : N.note.title));
     for (; j < its.length; j++) {   // fill the page until the next item would not fit
       const it = its[j], idx = j; let e;
       if (it.k === "check") {
@@ -402,7 +408,7 @@ function drawRead(focusKey) {
 loadNotes();
 
 // the glasses keep an old copy of this page: on start, ask the server for the newest and switch to it if it changed
-const VERSION = "8";
+const VERSION = "9";
 fetch("./?t=" + Date.now(), { cache: "no-store" }).then(r => r.text()).then(t => { const m = t.match(/const VERSION = "(\d+)"/); if (m && m[1] !== VERSION && !location.search.includes("v=" + m[1])) location.replace(location.pathname + "?v=" + m[1]); }).catch(() => {});
 show(store.get("tab", "day")); drawDay(); { const f = focusables()[0]; if (f) f.focus(); } drawTimer(); drawNotes(); loadStatus();
 setInterval(loadStatus, 5 * 60 * 1000);
