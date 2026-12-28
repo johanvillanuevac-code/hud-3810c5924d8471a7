@@ -47,6 +47,7 @@ input::placeholder{color:#8d949c}
 .learn{display:flex;flex-direction:column;gap:2cqw;flex:1;min-height:0;overflow:hidden}
 .learn h2{font-size:5.2cqw;color:#ffd166;margin:0;line-height:1.12}
 .learn img{width:100%;height:22cqw;object-fit:contain}
+.learn iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:2cqw;background:#111}
 .learn p{font-size:4.2cqw;line-height:1.25;margin:0}
 .learn .big{text-align:center;margin-top:6cqw}
 .opts button.on{border-color:#5be38a;color:#5be38a}
@@ -295,7 +296,7 @@ addEventListener("keydown", e => { if (e.key.startsWith("Arrow")) { e.preventDef
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { drawDay(); drawTimer(); loadStatus(); } });
 // ---------- learn (lessons are written on the Mac and fetched with the passcode; each ends with a short quiz)
 const L = { mode: "list", list: store.get("lessonList", []), lesson: null, i: 0, score: 0, picked: null };
-function learnSub() { const l = L.lesson; return L.mode === "card" ? (L.i + 1) + " of " + l.cards.length : L.mode === "quiz" ? "Quiz " + (L.i + 1) + " of " + l.quiz.length : ""; }
+function learnSub() { const l = L.lesson; return L.mode === "card" || L.mode === "clip" ? (L.i + 1) + " of " + l.cards.length : L.mode === "quiz" ? "Quiz " + (L.i + 1) + " of " + l.quiz.length : ""; }
 function relayPost(path, body) { const cfg = store.get("relay", null); if (!cfg) return Promise.reject(); return fetch("https://" + cfg.r + path, { method: "POST", headers: { Authorization: "Bearer " + cfg.k, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json()); }
 function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
 function startLesson(d, id) { if (!d || !d.cards || !d.quiz) return; d.id = id; L.lesson = d; L.mode = "card"; L.i = 0; drawLearn("next"); }
@@ -315,7 +316,13 @@ function drawLearn(focusKey) {
     if (c.svg) { const im = el("img"); im.alt = ""; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(c.svg); body.appendChild(im); }
     body.appendChild(el("p", c.t));
     add("Back", "back", () => { if (L.i) L.i--; else L.mode = "list"; drawLearn("back"); });
+    if (c.clip && /^[\w-]{11}$/.test(les.video || "")) add("Clip", "clip", () => { L.mode = "clip"; drawLearn("back"); });
     add(last ? "Start quiz" : "Next", "next", () => { if (!last) L.i++; else { L.mode = "quiz"; L.i = 0; L.score = 0; L.picked = null; } drawLearn("next"); });
+  } else if (L.mode === "clip") {   // the real video, at the part this card is about, in YouTube's own player
+    const c = les.cards[L.i], f = el("iframe"); f.tabIndex = -1; f.allow = "autoplay; encrypted-media"; f.title = "Video clip";
+    f.src = "https://www.youtube-nocookie.com/embed/" + les.video + "?start=" + (c.clip[0] | 0) + "&end=" + (c.clip[1] | 0) + "&autoplay=1&playsinline=1&rel=0";
+    body.appendChild(el("h2", c.h)); body.appendChild(f);
+    add("Back to card", "back", () => { L.mode = "card"; drawLearn("clip"); });
   } else if (L.mode === "quiz") {
     const q = les.quiz[L.i], last = L.i === les.quiz.length - 1;
     body.appendChild(el("h2", q.q));
@@ -335,7 +342,7 @@ function drawLearn(focusKey) {
 drawLearn(); loadLessons();
 
 // the glasses keep an old copy of this page: on start, ask the server for the newest and switch to it if it changed
-const VERSION = "6";
+const VERSION = "7";
 fetch("./?t=" + Date.now(), { cache: "no-store" }).then(r => r.text()).then(t => { const m = t.match(/const VERSION = "(\d+)"/); if (m && m[1] !== VERSION && !location.search.includes("v=" + m[1])) location.replace(location.pathname + "?v=" + m[1]); }).catch(() => {});
 show(store.get("tab", "day")); drawDay(); { const f = focusables()[0]; if (f) f.focus(); } drawTimer(); drawNotes(); loadStatus();
 setInterval(loadStatus, 5 * 60 * 1000);
